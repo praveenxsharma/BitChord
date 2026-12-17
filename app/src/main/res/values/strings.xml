@@ -1631,4 +1631,10 @@
     <string name="home_listenbrainz_weekly_jams">Weekly Jams</string>
     <string name="home_listenbrainz_weekly_exploration">Weekly Exploration</string>
     <string name="home_listenbrainz_daily_jams">Daily Jams</string>
+    <string name="import_history_title">Import listening history</string>
+    <string name="import_history_subtitle">Merge Spotify, Last.fm or CSV history into your stats</string>
+    <string name="import_history_running">Importing\u2026 %1$d/%2$d</string>
+    <string name="import_history_done">Imported %1$d plays into %2$d months</string>
+    <string name="import_history_empty">No plays found in the selected files</string>
+    <string name="import_history_failed">Import failed: %1$s</string>
 </resources>

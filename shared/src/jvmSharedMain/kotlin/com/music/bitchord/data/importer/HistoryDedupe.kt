@@ -35,6 +35,10 @@ data class ImportedPlay(
     val durationSec: Int? = null,
     val trackUri: String? = null,
     val recordingMbid: String? = null,
+    /** A YouTube Music id when the importer resolved this play before aggregating. */
+    val videoId: String? = null,
+    /** Artwork for the resolved track, when known. */
+    val art: String? = null,
 )
 
 data class DedupeResult(
