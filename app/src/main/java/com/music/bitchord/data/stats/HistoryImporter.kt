@@ -45,7 +45,7 @@ object HistoryImporter {
 
     private const val PREFS = "bitchord_history_import"
     private const val KEY_PLAYS = "plays"
-    private const val MATCH_CONCURRENCY = 4
+    private const val MATCH_CONCURRENCY = 8
     private const val MATCH_TIMEOUT_MS = 8_000L
 
     suspend fun import(

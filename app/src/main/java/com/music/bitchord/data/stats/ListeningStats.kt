@@ -582,6 +582,10 @@ object ListeningStats {
         synchronized(lock) {
             open = null
             dirty = false
+            // A fresh install has no stats directory until something is
+            // written; mergeAll writes directly instead of going through
+            // write(), which is what creates it.
+            directory.mkdirs()
             buckets.forEach { incoming ->
                 val key = runCatching { YearMonth.parse(incoming.month).toString() }.getOrNull()
                     ?: return@forEach
