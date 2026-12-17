@@ -8,6 +8,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Reads listening-history exports into [ImportedPlay]s.
@@ -36,7 +39,11 @@ object HistoryParsers {
         val root = json.parseToJsonElement(text)
         return when (root) {
             is JsonArray -> parseArray(root, minSpotifyMs)
-            is JsonObject -> parseArray(JsonArray(listOf(root)), minSpotifyMs)
+            is JsonObject -> {
+                val wrapped = listOf("scrobbles", "items", "data", "history", "plays")
+                    .firstNotNullOfOrNull { root[it] as? JsonArray }
+                parseArray(wrapped ?: JsonArray(listOf(root)), minSpotifyMs)
+            }
             else -> emptyList()
         }
     }
@@ -61,7 +68,7 @@ object HistoryParsers {
         if (ms < minSpotifyMs) return null
         val title = obj.string("master_metadata_track_name") ?: return null
         val artist = obj.string("master_metadata_album_artist_name") ?: return null
-        val ts = obj.long("ts") ?: return null
+        val ts = obj.epoch("ts") ?: return null
         return ImportedPlay(
             timestamp = ts,
             title = title,
@@ -78,8 +85,7 @@ object HistoryParsers {
         if (ms < minSpotifyMs) return null
         val title = obj.string("trackName") ?: return null
         val artist = obj.string("artistName") ?: return null
-        val ts = obj.string("endTime")?.let { runCatching { Instant.parse(it).epochSecond }.getOrNull() }
-            ?: return null
+        val ts = obj.epoch("endTime") ?: return null
         return ImportedPlay(
             timestamp = ts,
             title = title,
@@ -111,10 +117,8 @@ object HistoryParsers {
         val title = obj.string("trackName") ?: obj.string("title") ?: obj.string("track") ?: obj.string("name")
             ?: return null
         val artist = obj.string("artistName") ?: obj.string("artist") ?: return null
-        val ts = (obj.long("timestamp") ?: obj.long("ts") ?: obj.long("uts")
-            ?: obj.string("endTime")?.let { runCatching { Instant.parse(it).epochSecond }.getOrNull()
-            } ?: obj.string("date")?.let { runCatching { Instant.parse(it).epochSecond }.getOrNull() })
-            ?: return null
+        val ts = obj.epoch("timestamp") ?: obj.epoch("ts") ?: obj.epoch("uts")
+            ?: obj.epoch("endTime") ?: obj.epoch("date") ?: return null
         val ms = obj.long("ms") ?: obj.long("msPlayed") ?: obj.long("duration")?.times(1000L) ?: 0L
         return ImportedPlay(
             timestamp = ts,
@@ -129,22 +133,25 @@ object HistoryParsers {
     private fun parseCsv(text: String, minSpotifyMs: Long): List<ImportedPlay> {
         val rows = csvRows(text).filter { it.any { cell -> cell.isNotBlank() } }
         if (rows.isEmpty()) return emptyList()
-        val header = rows.first().map { it.lowercase().trim() }
+        val header = rows.first().map(::headerKey)
         val index = { names: List<String> -> names.firstNotNullOfOrNull { n -> header.indexOf(n).takeIf { it >= 0 } } }
-        val tsIndex = index(listOf("timestamp", "ts", "uts", "endtime", "date", "time")) ?: return emptyList()
-        val titleIndex = index(listOf("title", "track", "name", "trackname", "song")) ?: return emptyList()
-        val artistIndex = index(listOf("artist", "artistname", "artist_name")) ?: return emptyList()
-        val albumIndex = index(listOf("album", "albumname", "album_name"))
-        val msIndex = index(listOf("ms", "msplayed", "ms_played", "duration_ms"))
-        val durationIndex = index(listOf("duration", "duration_s", "duration_sec"))
+        val tsIndex = index(listOf("timestamp", "ts", "uts", "endtime", "date", "time", "addedat", "playedat")) ?: return emptyList()
+        val titleIndex = index(listOf("title", "track", "name", "trackname", "song", "songname")) ?: return emptyList()
+        val artistIndex = index(listOf("artist", "artistname", "artistnames", "artists")) ?: return emptyList()
+        val albumIndex = index(listOf("album", "albumname", "albumtitle"))
+        val msIndex = index(listOf("ms", "msplayed", "durationms", "trackdurationms", "lengthms"))
+        val durationIndex = index(listOf("duration", "durations", "durationsec", "trackduration", "length"))
+        val uriIndex = index(listOf("trackuri", "uri", "spotifytrackuri"))
+        // Exportify exports a playlist, not listening history: mark it so the
+        // dedupe can drop rows whose track is already in the history.
+        val source = if ("trackuri" in header && "addedat" in header) ImportSource.EXPORTIFY else ImportSource.GENERIC
         return rows.drop(1).mapNotNull { row ->
-            val rawTs = row.getOrNull(tsIndex)?.trim() ?: return@mapNotNull null
-            val ts = rawTs.toLongOrNull()
-                ?: runCatching { Instant.parse(rawTs).epochSecond }.getOrNull()
-                ?: return@mapNotNull null
+            val ts = epochSeconds(row.getOrNull(tsIndex)) ?: return@mapNotNull null
             val title = row.getOrNull(titleIndex)?.trim().orEmpty()
             val artist = row.getOrNull(artistIndex)?.trim().orEmpty()
             if (title.isEmpty() || artist.isEmpty()) return@mapNotNull null
+            val uri = uriIndex?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            if (uri.startsWith("spotify:episode:")) return@mapNotNull null
             val ms = msIndex?.let { row.getOrNull(it)?.trim()?.toLongOrNull() }
                 ?: durationIndex?.let { row.getOrNull(it)?.trim()?.toLongOrNull()?.times(1000L) }
                 ?: 0L
@@ -153,7 +160,7 @@ object HistoryParsers {
                 title = title,
                 artist = artist,
                 ms = ms,
-                source = ImportSource.GENERIC,
+                source = source,
                 album = albumIndex?.let { row.getOrNull(it)?.trim()?.takeIf { v -> v.isNotEmpty() } },
             )
         }
@@ -202,6 +209,26 @@ object HistoryParsers {
         }
         return rows
     }
+
+    /** CSV headers lose punctuation so `Track Duration (ms)` matches `trackdurationms`. */
+    private fun headerKey(value: String): String =
+        value.lowercase().replace(Regex("[^a-z0-9]"), "")
+
+    /** Epoch seconds from a number, an ISO-8601 instant, or a zone-less local time. */
+    private fun epochSeconds(raw: String?): Long? {
+        val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        value.toLongOrNull()?.let { return it }
+        runCatching { Instant.parse(value).epochSecond }.getOrNull()?.let { return it }
+        val local = value.replace(' ', 'T')
+        runCatching {
+            LocalDateTime.parse(local).atZone(ZoneId.systemDefault()).toEpochSecond()
+        }.getOrNull()?.let { return it }
+        return runCatching { LocalDate.parse(value).atStartOfDay(ZoneId.systemDefault()).toEpochSecond() }
+            .getOrNull()
+    }
+
+    private fun JsonObject.epoch(key: String): Long? =
+        epochSeconds((this[key] as? JsonPrimitive)?.contentOrNull)
 
     private fun JsonObject.has(key: String): Boolean = this[key] != null && this[key] !is JsonNull
 

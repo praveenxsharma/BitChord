@@ -1757,9 +1757,9 @@
     <string name="home_listenbrainz_needs_token">הגדר את אסימון ListenBrainz בהגדרות כדי לטעון את דף הבית</string>
     <string name="home_listenbrainz_own">הפלייליסטים שלך ב-ListenBrainz</string>
     <string name="home_listenbrainz_untitled">פלייליסט ללא כותרת</string>
-    <string name="home_listenbrainz_weekly_jams">ג'אמים שבועיים</string>
+    <string name="home_listenbrainz_weekly_jams">ג\'אמים שבועיים</string>
     <string name="home_listenbrainz_weekly_exploration">חקירה שבועית</string>
-    <string name="home_listenbrainz_daily_jams">ג'אמים יומיים</string>
+    <string name="home_listenbrainz_daily_jams">ג\'אמים יומיים</string>
     <string name="import_history_title">ייבוא היסטוריית האזנה</string>
     <string name="import_history_subtitle">מזג היסטוריית Spotify, Last.fm או CSV לתוך הסטטיסטיקות שלך</string>
     <string name="import_history_running">מייבא… %1$d/%2$d</string>
