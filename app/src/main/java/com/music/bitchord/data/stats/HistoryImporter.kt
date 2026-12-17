@@ -62,7 +62,19 @@ object HistoryImporter {
             }.getOrNull() ?: continue
             parsed += HistoryParsers.parse(name, text)
         }
-        if (parsed.isEmpty()) return@withContext Summary(0, 0, parsed.size, 0)
+        importPlays(context, parsed, onProgress)
+    }
+
+    /**
+     * Merges already-read plays (from files or a Last.fm/ListenBrainz API sync)
+     * into the local stats. Fingerprints make a repeated sync add nothing.
+     */
+    suspend fun importPlays(
+        context: Context,
+        parsed: List<ImportedPlay>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Summary = withContext(Dispatchers.IO) {
+        if (parsed.isEmpty()) return@withContext Summary(0, 0, 0, 0)
 
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val seen = prefs.getStringSet(KEY_PLAYS, emptySet()).orEmpty()
@@ -100,7 +112,7 @@ object HistoryImporter {
         Summary(
             plays = kept.size,
             months = months,
-            skipped = parsed.size - fresh.size,
+            skipped = parsed.size - fresh.size + deduped.totalDropped,
             unmatched = kept.count { !resolved.containsKey(trackKey(it)) },
         )
     }

@@ -1727,4 +1727,9 @@
     <string name="import_history_done">已將 %1$d 次播放匯入 %2$d 個月</string>
     <string name="import_history_empty">所選檔案中未找到播放記錄</string>
     <string name="import_history_failed">匯入失敗：%1$s</string>
+    <string name="sync_loved_title">Sync loved tracks</string>
+    <string name="sync_loved_subtitle">Send Liked Music to %1$s</string>
+    <string name="sync_loved_running">Syncing… %1$d/%2$d</string>
+    <string name="sync_loved_done">Loved %1$d tracks · %2$d skipped · %3$d failed</string>
+    <string name="sync_loved_failed">Sync failed: %1$s</string>
 </resources>

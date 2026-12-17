@@ -1733,4 +1733,9 @@
     <string name="import_history_done">นำเข้า %1$d ครั้งลงใน %2$d เดือนแล้ว</string>
     <string name="import_history_empty">ไม่พบการเล่นในไฟล์ที่เลือก</string>
     <string name="import_history_failed">นำเข้าไม่สำเร็จ: %1$s</string>
+    <string name="sync_loved_title">Sync loved tracks</string>
+    <string name="sync_loved_subtitle">Send Liked Music to %1$s</string>
+    <string name="sync_loved_running">Syncing… %1$d/%2$d</string>
+    <string name="sync_loved_done">Loved %1$d tracks · %2$d skipped · %3$d failed</string>
+    <string name="sync_loved_failed">Sync failed: %1$s</string>
 </resources>

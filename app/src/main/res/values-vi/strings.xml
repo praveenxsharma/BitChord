@@ -1667,4 +1667,9 @@
     <string name="import_history_done">Đã nhập %1$d lượt phát vào %2$d tháng</string>
     <string name="import_history_empty">Không tìm thấy lượt phát nào trong các tệp đã chọn</string>
     <string name="import_history_failed">Nhập không thành công: %1$s</string>
+    <string name="sync_loved_title">Sync loved tracks</string>
+    <string name="sync_loved_subtitle">Send Liked Music to %1$s</string>
+    <string name="sync_loved_running">Syncing… %1$d/%2$d</string>
+    <string name="sync_loved_done">Loved %1$d tracks · %2$d skipped · %3$d failed</string>
+    <string name="sync_loved_failed">Sync failed: %1$s</string>
 </resources>

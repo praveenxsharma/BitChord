@@ -7,11 +7,13 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
 /**
- * Read-only ListenBrainz playlist API.
+ * ListenBrainz account API: playlists, listens, metadata lookup and feedback.
  *
  * Uses the shared transport client so the request stack matches the rest of
  * the app, and never attaches the ListenBrainz credential anywhere except the
@@ -79,11 +81,93 @@ class ListenBrainzPlaylistClient(
             ListenBrainzJspf.parsePlaylist(it)
         }
 
+    /** One page of the user's listen history, newest first. */
+    suspend fun listens(
+        user: String,
+        token: String?,
+        count: Int = 1000,
+        maxTs: Long? = null,
+    ): Result<LbListensPage> {
+        val query = buildMap {
+            put("count", count.toString())
+            maxTs?.let { put("max_ts", it.toString()) }
+        }
+        return get(apiUrl("1", "user", user, "listens", query = query), token) {
+            ListenBrainzListens.parse(it)
+        }
+    }
+
+    /** Resolve an artist/title to a MusicBrainz recording id through ListenBrainz's mapper. */
+    suspend fun recordingMbid(
+        artist: String,
+        title: String,
+        album: String?,
+        token: String,
+    ): Result<String?> {
+        val query = buildMap {
+            put("artist_name", artist)
+            put("recording_name", title)
+            album?.takeIf { it.isNotBlank() }?.let { put("release_name", it) }
+        }
+        return get(apiUrl("1", "metadata", "lookup", query = query), token) {
+            ListenBrainzListens.parseRecordingMbid(it) ?: ""
+        }.map { it.takeIf { value -> value.isNotBlank() } }
+    }
+
+    /** Set recording feedback: `score` 1 loves, -1 hates, 0 clears. */
+    suspend fun submitFeedback(token: String, recordingMbid: String, score: Int): Result<Unit> =
+        postJson(
+            apiUrl("1", "feedback", "recording-feedback"),
+            token,
+            """{"recording_mbid":"$recordingMbid","score":$score}""",
+        )
+
     private fun apiUrl(vararg path: String, query: Map<String, String> = emptyMap()): HttpUrl {
         val builder = base.newBuilder()
         path.forEach { builder.addPathSegment(it) }
         query.forEach { (key, value) -> builder.addQueryParameter(key, value) }
         return builder.build()
+    }
+
+    private suspend fun postJson(
+        url: HttpUrl,
+        token: String,
+        body: String,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        var attempt = 0
+        while (true) {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", userAgent)
+                .header("Authorization", "Token $token")
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .build()
+            val response = try {
+                client.newCall(request).execute()
+            } catch (e: IOException) {
+                return@withContext Result.failure(e)
+            }
+            response.use { resp ->
+                when {
+                    resp.code == 429 && attempt < MAX_RETRIES -> {
+                        val wait = (resp.header("X-RateLimit-Reset-In") ?: resp.header("Retry-After"))
+                            ?.toLongOrNull()
+                            ?.coerceIn(0, MAX_RETRY_WAIT_SEC)
+                            ?: 1L
+                        attempt++
+                        retryDelay(wait)
+                    }
+                    !resp.isSuccessful -> {
+                        return@withContext Result.failure(
+                            LbHttpException(resp.code, "ListenBrainz answered HTTP ${resp.code}"),
+                        )
+                    }
+                    else -> return@withContext Result.success(Unit)
+                }
+            }
+        }
+        @Suppress("UNREACHABLE_CODE")
+        Result.failure(IllegalStateException("unreachable"))
     }
 
     private suspend fun <T> get(

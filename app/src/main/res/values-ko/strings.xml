@@ -1603,4 +1603,9 @@
     <string name="import_history_done">%1$d회 재생을 %2$d개월에 가져왔습니다</string>
     <string name="import_history_empty">선택한 파일에서 재생 기록을 찾을 수 없습니다</string>
     <string name="import_history_failed">가져오기 실패: %1$s</string>
+    <string name="sync_loved_title">Sync loved tracks</string>
+    <string name="sync_loved_subtitle">Send Liked Music to %1$s</string>
+    <string name="sync_loved_running">Syncing… %1$d/%2$d</string>
+    <string name="sync_loved_done">Loved %1$d tracks · %2$d skipped · %3$d failed</string>
+    <string name="sync_loved_failed">Sync failed: %1$s</string>
 </resources>
