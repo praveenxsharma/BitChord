@@ -78,7 +78,7 @@ object ExternalHistorySync {
             page++
             if (page <= totalPages) delay(120)
         }
-        HistoryImporter.importPlays(context, plays, onProgress).let {
+        return HistoryImporter.importPlays(context, plays, onProgress).let {
             Summary(it.plays, it.months, it.skipped, it.unmatched)
         }
     }
@@ -128,7 +128,7 @@ object ExternalHistorySync {
             if (page.listens.size < LISTENBRAINZ_PAGE_SIZE) break
             delay(200)
         }
-        HistoryImporter.importPlays(context, plays, onProgress).let {
+        return HistoryImporter.importPlays(context, plays, onProgress).let {
             Summary(it.plays, it.months, it.skipped, it.unmatched)
         }
     }
