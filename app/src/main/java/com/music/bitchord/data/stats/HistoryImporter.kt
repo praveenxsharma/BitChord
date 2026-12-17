@@ -105,6 +105,9 @@ object HistoryImporter {
             resolved[trackKey(play)]
         }
         val months = ListeningStats.mergeAll(buckets)
+        if (months < buckets.size) {
+            error("Could not write imported history")
+        }
         val addedFingerprints = kept.map { fingerprint(it) }.toSet()
         if (addedFingerprints.isNotEmpty()) {
             prefs.edit().putStringSet(KEY_PLAYS, seen + addedFingerprints).apply()

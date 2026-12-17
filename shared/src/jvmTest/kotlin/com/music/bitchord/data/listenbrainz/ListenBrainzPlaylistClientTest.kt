@@ -32,6 +32,7 @@ class ListenBrainzPlaylistClientTest {
             apiBase = server.url("/").toString().trimEnd('/'),
             userAgent = "BitChordTest/1.0",
             retryDelay = retryDelay,
+            minRequestIntervalMs = 0L,
         )
 
     @Test
@@ -146,6 +147,36 @@ class ListenBrainzPlaylistClientTest {
         assertEquals("/1/feedback/recording-feedback", request.path)
         assertEquals("Token tok", request.getHeader("Authorization"))
         assertTrue(request.body.readUtf8().contains("\"recording_mbid\":\"mbid\""))
+    }
+
+    @Test
+    fun exportListParsesJobs() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """[{"export_id":7,"status":"completed","progress":"done","available_until":"2026-12-31T00:00:00+00:00","filename":"history.zip","start_time":null,"end_time":null}]""",
+            ),
+        )
+        val jobs = client().exportList("tok").getOrThrow()
+        assertEquals(1, jobs.size)
+        assertEquals(7, jobs.single().id)
+        assertEquals("completed", jobs.single().status)
+
+        val request = server.takeRequest()
+        assertEquals("/1/export/list", request.path)
+        assertEquals("Token tok", request.getHeader("Authorization"))
+    }
+
+    @Test
+    fun requestExportPostsEmptyJson() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"export_id":8,"status":"waiting"}"""))
+        val job = client().requestExport("tok").getOrThrow()
+        assertEquals(8, job.id)
+        assertEquals("waiting", job.status)
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/1/export", request.path)
+        assertEquals("{}", request.body.readUtf8())
     }
 
 }

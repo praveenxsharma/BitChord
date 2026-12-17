@@ -465,6 +465,11 @@ object ListeningStats {
     /** Bumped by [peersChanged], for a page that should redraw when it does. */
     val peerRevision: StateFlow<Int> = _peerRevision.asStateFlow()
 
+    private val _revision = MutableStateFlow(0)
+
+    /** Bumped when imported history changes the local months. */
+    val revision: StateFlow<Int> = _revision.asStateFlow()
+
     private fun read(key: String): StoredBucket? {
         val file = File(directory, "$key.json")
         if (!file.exists()) return null
@@ -591,6 +596,7 @@ object ListeningStats {
             version++
             cached = null
         }
+        if (merged > 0) _revision.value++
         return merged
     }
 
