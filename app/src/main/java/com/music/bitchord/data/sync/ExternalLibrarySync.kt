@@ -133,12 +133,15 @@ object ExternalLibrarySync {
         var complete = true
         val keep = mutableSetOf<String>()
 
-        val page = runCatching {
-            listenBrainz.playlists(user, token, com.music.bitchord.data.listenbrainz.LbPlaylistKind.USER, count = MAX_LB_PLAYLISTS)
-        }.getOrNull()
+        val page = listenBrainz.playlists(
+            user,
+            token,
+            com.music.bitchord.data.listenbrainz.LbPlaylistKind.USER,
+            count = MAX_LB_PLAYLISTS,
+        ).getOrNull()
         val own = page?.playlists?.filter { it.isUserCreated }.orEmpty().take(MAX_LB_PLAYLISTS)
         for (summary in own) {
-            val detail = runCatching { listenBrainz.playlist(summary.mbid, token) }.getOrNull() ?: run {
+            val detail = listenBrainz.playlist(summary.mbid, token).getOrNull() ?: run {
                 complete = false
                 continue
             }
@@ -167,9 +170,8 @@ object ExternalLibrarySync {
         val all = mutableListOf<LbLovedRecording>()
         var offset = 0
         while (all.size < MAX_LOVED) {
-            val page = runCatching {
-                listenBrainz.lovedRecordings(user, token, offset = offset, count = 100)
-            }.getOrNull() ?: return null
+            val page = listenBrainz.lovedRecordings(user, token, offset = offset, count = 100)
+                .getOrNull() ?: return null
             all += page.recordings
             offset += page.recordings.size
             if (page.recordings.isEmpty() || offset >= page.total) break

@@ -101,7 +101,7 @@ object HistoryImporter {
             plays = kept.size,
             months = months,
             skipped = parsed.size - fresh.size,
-            unmatched = kept.count { trackKey(it) !in resolved },
+            unmatched = kept.count { !resolved.containsKey(trackKey(it)) },
         )
     }
 

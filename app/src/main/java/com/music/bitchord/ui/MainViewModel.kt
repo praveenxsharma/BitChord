@@ -3560,6 +3560,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val candidates = withTimeoutOrNull(LISTENBRAINZ_MATCH_TIMEOUT_MS) {
             YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()
         }.orEmpty()
+            .filterIsInstance<SearchResult.Track>()
+            .map { it.song }
         if (candidates.isEmpty()) return null
         return TrackMatcher.best(
             candidates,
