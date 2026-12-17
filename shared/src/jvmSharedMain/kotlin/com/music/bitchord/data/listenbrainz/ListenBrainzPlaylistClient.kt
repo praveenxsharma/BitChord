@@ -54,6 +54,25 @@ class ListenBrainzPlaylistClient(
         }
     }
 
+    /** The user's loved recordings (`score=1` feedback). */
+    suspend fun lovedRecordings(
+        user: String,
+        token: String?,
+        offset: Int = 0,
+        count: Int = DEFAULT_PAGE_SIZE,
+    ): Result<LbFeedbackPage> = get(
+        apiUrl(
+            "1", "feedback", "user", user, "get-feedback",
+            query = mapOf(
+                "score" to "1",
+                "metadata" to "true",
+                "offset" to offset.toString(),
+                "count" to count.toString(),
+            ),
+        ),
+        token,
+    ) { ListenBrainzFeedback.parse(it) }
+
     /** A full playlist; `fetch_metadata=true` is required for titles/artists. */
     suspend fun playlist(mbid: String, token: String?): Result<LbPlaylistDetail> =
         get(apiUrl("1", "playlist", mbid, query = mapOf("fetch_metadata" to "true")), token) {
