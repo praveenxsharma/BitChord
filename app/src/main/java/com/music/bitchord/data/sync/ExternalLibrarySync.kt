@@ -139,6 +139,7 @@ object ExternalLibrarySync {
             com.music.bitchord.data.listenbrainz.LbPlaylistKind.USER,
             count = MAX_LB_PLAYLISTS,
         ).getOrNull()
+        if (page == null) complete = false
         val own = page?.playlists?.filter { it.isUserCreated }.orEmpty().take(MAX_LB_PLAYLISTS)
         for (summary in own) {
             val detail = listenBrainz.playlist(summary.mbid, token).getOrNull() ?: run {
@@ -163,7 +164,11 @@ object ExternalLibrarySync {
                 loved,
             )
         }
-        if (complete) LocalPlaylistStore.pruneSynced(SOURCE_LISTENBRAINZ, keep)
+        // Prune only after a complete listing: a capped page must not delete
+        // playlists that merely fell past the cap.
+        if (complete && page != null && page.playlists.size >= page.total) {
+            LocalPlaylistStore.pruneSynced(SOURCE_LISTENBRAINZ, keep)
+        }
     }
 
     private suspend fun lovedRecordings(user: String, token: String): List<Song>? {
